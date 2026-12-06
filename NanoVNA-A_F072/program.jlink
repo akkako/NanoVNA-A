@@ -1,0 +1,10 @@
+device STM32F072CB
+si SWD
+speed 8000
+connect
+r
+h
+loadbin build/NanoVNA_A.bin, 0x08000000
+r
+g
+exit
