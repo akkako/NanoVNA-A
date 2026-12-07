@@ -41,7 +41,7 @@ ZH12 = """显示 标记 激励 校准 调用 测量 SD卡 设置 扫描
 反射 传输 点 平 语言 起始 终止 到 定 宽 据 格 网 高
 USB MSC 读卡器 连接到电脑 量 单按键 数据传输请勿拔出SD卡 安全弹出后按键退出
 格式化SD卡 所有数据将丢失 正在格式化 短按取消
-进入菜单时停止刷新 通道"""
+进入菜单时停止刷新 通道 抗锯齿"""
 
 # 10px font is only used for ASCII plot-area text (markers/cal status);
 # all Chinese UI text is rendered with the 12px font.

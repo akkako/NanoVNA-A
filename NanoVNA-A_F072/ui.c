@@ -1122,6 +1122,10 @@ const vna_mode_data_t vna_mode_data[] = {
   [VNA_MODE_TIFF]        = {"BMP\0TIFF",           REDRAW_BACKUP},
 #endif
   [VNA_MODE_STOP_SWEEP_ON_MENU] = {0,               0},
+  [VNA_MODE_ANTIALIAS]   = {0,                     REDRAW_BACKUP | REDRAW_AREA},
+#ifdef __USE_RTC__
+  [VNA_MODE_SHOW_TIME]   = {0,                     REDRAW_BACKUP | REDRAW_AREA | REDRAW_TIME},
+#endif
 };
 
 void apply_VNA_mode(uint16_t idx, vna_mode_ops operation) {
@@ -1164,6 +1168,14 @@ void apply_VNA_mode(uint16_t idx, vna_mode_ops operation) {
         }
       }
     break;
+    case VNA_MODE_ANTIALIAS:
+      config_save();
+    break;
+#ifdef __USE_RTC__
+    case VNA_MODE_SHOW_TIME:
+      config_save();
+    break;
+#endif
   }
 }
 
@@ -2721,6 +2733,10 @@ const menuitem_t menu_device1[] = {
 #endif
 #endif
   { MT_ADV_CALLBACK, VNA_MODE_STOP_SWEEP_ON_MENU, "STOP SWEEP\nON MENU", menu_vna_mode_acb, 0, "进入菜单时\n停止刷新" },
+  { MT_ADV_CALLBACK, VNA_MODE_ANTIALIAS, "ANTIALIAS", menu_vna_mode_acb, 0, "抗锯齿" },
+#ifdef __USE_RTC__
+  { MT_ADV_CALLBACK, VNA_MODE_SHOW_TIME, "SHOW TIME", menu_vna_mode_acb, 0, "显示时间" },
+#endif
   { MT_SUBMENU, 0, "CLEAR CONFIG", menu_clear, 0, "清除设置" },
   { MT_NEXT, 0, NULL, NULL } // sentinel
 };

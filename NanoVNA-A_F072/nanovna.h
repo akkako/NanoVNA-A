@@ -945,7 +945,9 @@ enum {
   VNA_MODE_SEPARATOR,    // Comma or dot digit separator (0: dot, 1: comma)
 #endif
   VNA_MODE_TIFF,         // reserved: screenshot format (kept for config bit layout)
-  VNA_MODE_STOP_SWEEP_ON_MENU // Stop sweep refresh while a menu is open
+  VNA_MODE_STOP_SWEEP_ON_MENU, // Stop sweep refresh while a menu is open
+  VNA_MODE_ANTIALIAS,    // Anti-aliased trace rendering
+  VNA_MODE_SHOW_TIME     // Show RTC time above HOLD
 };
 
 // Update config._vna_mode flags function
@@ -1118,9 +1120,10 @@ void marker_search_dir(int16_t from, int16_t dir);
 #define REDRAW_CLRSCR     (1<< 9) // Clear all screen before redraw
 #define REDRAW_BACKUP     (1<<10) // Update backup information
 #define REDRAW_HOLD       (1<<11) // Redraw HOLD (sweep paused) indicator
+#define REDRAW_TIME       (1<<12) // Redraw RTC clock
 
 // Set this if need update all screen
-#define REDRAW_ALL   (REDRAW_CLRSCR | REDRAW_AREA | REDRAW_CAL_STATUS | REDRAW_BATTERY | REDRAW_FREQUENCY | REDRAW_HOLD)
+#define REDRAW_ALL   (REDRAW_CLRSCR | REDRAW_AREA | REDRAW_CAL_STATUS | REDRAW_BATTERY | REDRAW_FREQUENCY | REDRAW_HOLD | REDRAW_TIME)
 
 /*
  * ili9341.c

@@ -74,6 +74,12 @@ from-scratch implementation. Major changes:
 - Pause is now a long press on the lever or touchscreen; `HOLD` is shown in
   the plot area while paused.
 - Added `STOP SWEEP ON MENU`.
+- Added an anti-aliasing switch under `EXPERT SETTINGS → ADVANCED`; it is off
+  by default and is saved automatically when toggled. When enabled, both trace
+  lines and the Smith/admittance chart background are anti-aliased.
+- Added a "SHOW TIME" option under the advanced menu. It displays the RTC
+  time above HOLD as `YY-MM-DD` / `hh:mm:ss` on two aligned lines. It updates
+  once per second and is saved with the configuration.
 - Added a vertical battery-voltage readout, USB connection indicator, and a
   version/hardware information page.
 - Added an SD-card file browser, FAT32 formatting, BMP screenshots, firmware
@@ -118,10 +124,26 @@ from-scratch implementation. Major changes:
 
 | Item | Usage |
 |---|---:|
-| Flash | 102068 / 104448 B (97.72%) |
-| RAM | 15052 / 16384 B (91.87%) |
-| Free stack | 1316 B |
+| Flash | 103184 / 104448 B (98.79%) |
+| RAM | 15060 / 16384 B (91.92%) |
+| Free stack | 1308 B |
 | Calibration/config | 26 KB (separate from the firmware image) |
+
+Anti-aliasing is a runtime setting; toggling it does not change Flash or RAM
+usage, only the CPU cost of rendering. About 1.23 KB of Flash remains
+free.
+
+### 2.7 Recent Changes (2026-12-07)
+
+- Added a runtime anti-aliasing switch covering both traces and the
+  Smith/admittance chart background. Fixed color corruption caused by
+  applying standard RGB565 blending to the panel-specific pixel layout.
+- Added a "SHOW TIME" option that displays `YY-MM-DD` / `hh:mm:ss` above HOLD,
+  updates once per second, and is saved with the configuration. HOLD and the
+  clock were moved down by 3 px.
+- Added a 1 Hz RTC wakeup interrupt so the clock keeps updating while the sweep
+  is paused and the main loop is idle.
+- Current build: 103184 B Flash, 15060 B RAM, 0 warnings.
 
 ## 3. Toolchain and Build Environment
 
@@ -157,6 +179,18 @@ build/NanoVNA_A.elf
 build/NanoVNA_A.hex
 build/NanoVNA_A.bin
 ```
+
+Anti-aliasing is a runtime setting; no rebuild is needed:
+
+```text
+CONFIG → EXPERT SETTINGS → ADVANCED → ANTIALIAS
+```
+
+It is off by default and is written to the configuration when toggled. When
+enabled, trace edges use RGB565 blending and the Smith/admittance background
+uses 2×2 supersampling. Flash/RAM usage is unchanged, but redraw CPU cost
+increases; verify rendering smoothness on real hardware before using it
+permanently.
 
 On Windows, use Git Bash or MSYS2 and add the toolchain `bin` directory to
 `PATH`. On Linux/macOS, install the ARM GNU Toolchain and run the same

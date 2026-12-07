@@ -84,6 +84,7 @@ static inline void delayMilliseconds(uint32_t ms) {
 #define IRQ_PRIO_ADC            2       /* touch watchdog */
 #define IRQ_PRIO_USB            3       /* USB */
 #define IRQ_PRIO_USART          3       /* serial console */
+#define IRQ_PRIO_RTC            3       /* RTC 1 Hz wakeup */
 
 void nvic_enable_irq(IRQn_Type irq, uint32_t prio);
 

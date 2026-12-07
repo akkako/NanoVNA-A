@@ -263,6 +263,13 @@ static void app_loop(void)
       battery_time = now;
       request_to_redraw(REDRAW_BATTERY);
     }
+#ifdef __USE_RTC__
+    static systime_t time_tick = -S2TICKS(1);
+    if (VNA_MODE(VNA_MODE_SHOW_TIME) && now - time_tick >= S2TICKS(1)) {
+      time_tick = now;
+      request_to_redraw(REDRAW_TIME);
+    }
+#endif
 #ifndef DEBUG_CONSOLE_SHOW
     // plot trace and other indications as raster
     draw_all();

@@ -127,6 +127,32 @@ void auto_backup_domain_init(void){
 }
 #endif
 
+// 1 Hz RTC wakeup keeps the main loop alive for the clock display and other
+// periodic UI work even when the sweep is paused and the loop is in WFI.
+static void rtc_wakeup_init(void) {
+  RTC->WPR = 0xCA;
+  RTC->WPR = 0x53;
+  RTC->CR &= ~RTC_CR_WUTE;
+  uint32_t count = 100000;
+  while (!(RTC->ISR & RTC_ISR_WUTWF) && --count);
+  if (count) {
+    RTC->WUTR = 0;                 // (0 + 1) ck_spre = 1 s
+    RTC->ISR &= ~RTC_ISR_WUTF;
+    RTC->CR |= RTC_CR_WUTE | RTC_CR_WUTIE;
+  }
+  RTC->WPR = 0xFF;
+  EXTI->PR = EXTI_PR_PR20;
+  EXTI->RTSR |= EXTI_RTSR_TR20;    // RTC wakeup is EXTI line 20, rising
+  EXTI->IMR |= EXTI_IMR_MR20;
+  nvic_enable_irq(RTC_IRQn, IRQ_PRIO_RTC);
+}
+
+void RTC_IRQHandler(void) {
+  if (RTC->ISR & RTC_ISR_WUTF)
+    RTC->ISR &= ~RTC_ISR_WUTF;
+  EXTI->PR = EXTI_PR_PR20;
+}
+
 // Initiate RTC clock
 void rtc_init(void){
 #ifdef VNA_AUTO_SELECT_RTC_SOURCE
@@ -161,6 +187,7 @@ void rtc_init(void){
   }
   else
     RTC->ISR &= ~RTC_ISR_RSF;
+  rtc_wakeup_init();
 }
 
 void rtc_set_cal(float ppm) {

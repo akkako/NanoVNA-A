@@ -141,33 +141,32 @@ static int smith_grid(int x, int y) {
   return 0;
 }
 #else
-static int smith_grid(int x, int y) {
-  uint16_t r = P_RADIUS;
+static int smith_grid(int x, int y, uint16_t r, uint16_t w) {
   uint32_t _r = x*x + y*y;
   int32_t d = _r;
-  if (d > r*r + r) return 0;            // outer area
-  if (d > r*r - r) return 1;            // 1 - outer circle
+  if (d > r*r + w) return 0;            // outer area
+  if (d > r*r - w) return 1;            // 1 - outer circle
   if (y == 0)      return 1;            // 2 - horizontal axis
   if (y <  0) y = -y; // mirror by y axis
   uint32_t r_y = r*y;
   if (x >= 0) {                       // valid only if x >= 0
     if (x >= r/2) {                     //    valid only if x >= P_RADIUS/2
-      d = _r - 2*r*x - r_y + r*r + r/2;
-      if ((uint32_t)d <= r) return 1;   // 3 - Constant Reactance Circle: 2j : R/2 = P_RADIUS/2 (mirror by y)
-      d = _r - (3*r/2)*x + r*r/2 + r/4;
+      d = _r - 2*r*x - r_y + r*r + w/2;
+      if ((uint32_t)d <= w) return 1;   // 3 - Constant Reactance Circle: 2j : R/2 = P_RADIUS/2 (mirror by y)
+      d = _r - (3*r/2)*x + r*r/2 + w/4;
       if (d <    0) return 0;
-      if (d <= r/2) return 1;           // 4 - Constant Resistance Circle: 3 : R/4 = P_RADIUS/4
+      if (d <= w/2) return 1;           // 4 - Constant Resistance Circle: 3 : R/4 = P_RADIUS/4
     }
-    d = _r - 2*r*x - 2*r_y + r*r + r;
-    if ((uint32_t)d <= 2*r) return 1;   // 5 - Constant Reactance Circle: 1j : R = P_RADIUS  (mirror by y)
-    d = _r - r*x + r/2;
+    d = _r - 2*r*x - 2*r_y + r*r + w;
+    if ((uint32_t)d <= 2*w) return 1;   // 5 - Constant Reactance Circle: 1j : R = P_RADIUS  (mirror by y)
+    d = _r - r*x + w/2;
     if (d <  0) return 0;
-    if (d <= r) return 1;               // 6 - Constant Resistance Circle: 1 : R/2
+    if (d <= w) return 1;               // 6 - Constant Resistance Circle: 1 : R/2
   }
-  d = _r - 2*r*x - 4*r_y + r*r + r*2;
-  if ((uint32_t)d <= r*4) return 1;     // 7 - Constant Reactance Circle: 1/2j : R*2  (mirror by y)
-  d = _r - x*(r/2) - r*r/2 + r*3/4;
-  if ((uint32_t)d <= r*3/2) return 1;   // 8 - Constant Resistance Circle: 1/3 : R*3/4
+  d = _r - 2*r*x - 4*r_y + r*r + w*2;
+  if ((uint32_t)d <= w*4) return 1;     // 7 - Constant Reactance Circle: 1/2j : R*2  (mirror by y)
+  d = _r - x*(r/2) - r*r/2 + w*3/4;
+  if ((uint32_t)d <= w*3/2) return 1;   // 8 - Constant Resistance Circle: 1/3 : R*3/4
   return 0;
 }
 #endif
@@ -179,7 +178,7 @@ static void cell_smith_grid(int x0, int y0, int w, int h, pixel_t color) {
   y0-= P_CENTER_Y;
   for (y = 0; y < h; y++)
     for (x = 0; x < w; x++)
-      if (smith_grid(x + x0, y + y0)) cell_buffer[y * CELLWIDTH + x] = color;
+      if (smith_grid(x + x0, y + y0, P_RADIUS, P_RADIUS)) cell_buffer[y * CELLWIDTH + x] = color;
 }
 
 static void cell_admit_grid(int x0, int y0, int w, int h, pixel_t color) {
@@ -189,7 +188,7 @@ static void cell_admit_grid(int x0, int y0, int w, int h, pixel_t color) {
   y0-= P_CENTER_Y;
   for (y = 0; y < h; y++)
     for (x = 0; x < w; x++)
-      if (smith_grid(- x + x0, y + y0)) cell_buffer[y * CELLWIDTH + x] = color;
+      if (smith_grid(- x + x0, y + y0, P_RADIUS, P_RADIUS)) cell_buffer[y * CELLWIDTH + x] = color;
 }
 
 #define GRID_BITS  7          // precision = 1 / 128
@@ -283,6 +282,100 @@ static void cell_blit_bitmap(int32_t x, int32_t y, uint32_t w, uint32_t h, const
   }
 }
 #endif
+
+// Blend a pixel toward the trace color. alpha 0 = background,
+// 255 = full trace color. The panel uses the project-specific layout
+// gggBBBbb RRRrrGGG (green is split across both bytes), not standard RGB565.
+static inline pixel_t cell_aa_blend(pixel_t bg, pixel_t fg, uint8_t alpha) {
+  if (alpha == 0) return bg;
+  if (alpha == 255) return fg;
+  uint32_t inv = 256 - alpha;
+  uint32_t br = (bg >> 3) & 0x1F;
+  uint32_t bb = (bg >> 8) & 0x1F;
+  uint32_t bg6 = ((bg & 0x0007) << 3) | ((bg >> 13) & 0x0007);
+  uint32_t fr = (fg >> 3) & 0x1F;
+  uint32_t fb = (fg >> 8) & 0x1F;
+  uint32_t fg6 = ((fg & 0x0007) << 3) | ((fg >> 13) & 0x0007);
+  uint32_t r = (br * inv + fr * alpha) >> 8;
+  uint32_t g = (bg6 * inv + fg6 * alpha) >> 8;
+  uint32_t b = (bb * inv + fb * alpha) >> 8;
+  return (pixel_t)((r << 3) | (b << 8) |
+                   ((g & 0x0007) << 13) | ((g >> 3) & 0x0007));
+}
+
+static inline void cell_aa_pixel(int x, int y, pixel_t c, uint8_t alpha) {
+  if ((uint32_t)x >= CELLWIDTH || (uint32_t)y >= CELLHEIGHT || alpha == 0)
+    return;
+  pixel_t *p = &cell_buffer[y * CELLWIDTH + x];
+  *p = cell_aa_blend(*p, c, alpha);
+}
+
+// Xiaolin Wu style line using 16.16 fixed-point coverage. The major axis is
+// clipped to the cell before walking, so a segment crossing several cells only
+// evaluates its local part in each one.
+static void cell_drawline_aa(int x0, int y0, int x1, int y1, pixel_t c) {
+  int dx = x1 - x0;
+  int dy = y1 - y0;
+  int adx = dx < 0 ? -dx : dx;
+  int ady = dy < 0 ? -dy : dy;
+  int steep = ady > adx;
+  if (steep) {
+    int t;
+    t = x0; x0 = y0; y0 = t;
+    t = x1; x1 = y1; y1 = t;
+  }
+  if (x0 > x1) {
+    int t;
+    t = x0; x0 = x1; x1 = t;
+    t = y0; y0 = y1; y1 = t;
+  }
+  dx = x1 - x0;
+  if (dx == 0) {
+    cell_aa_pixel(x0, y0, c, 255);
+    return;
+  }
+  int limit = steep ? CELLHEIGHT : CELLWIDTH;
+  if (x0 >= limit || x1 < 0) return;
+  int x   = x0 < 0 ? 0 : x0;
+  int end = x1 >= limit ? limit - 1 : x1;
+  int32_t grad = ((int32_t)(y1 - y0) * 65536) / dx;
+  int32_t y = (int32_t)y0 * 65536 + grad * (x - x0);
+  for (; x <= end; x++, y += grad) {
+    int iy = y >> 16;
+    uint8_t frac = (uint8_t)((y >> 8) & 0xFF);
+    if (steep) {
+      cell_aa_pixel(iy,     x, c, (uint8_t)(255 - frac));
+      cell_aa_pixel(iy + 1, x, c, frac);
+    } else {
+      cell_aa_pixel(x, iy,     c, (uint8_t)(255 - frac));
+      cell_aa_pixel(x, iy + 1, c, frac);
+    }
+  }
+}
+
+// 2x2 supersampling of the Smith/admittance implicit grid. Each pixel is
+// evaluated at four half-pixel samples and blended by its coverage.
+static void cell_smith_grid_aa(int x0, int y0, int w, int h, pixel_t color, bool admit) {
+  int gx0 = admit ? P_CENTER_X - x0 : x0 - P_CENTER_X;
+  int gy0 = y0 - P_CENTER_Y;
+  uint16_t r2 = P_RADIUS * 2;
+  uint16_t w2 = P_RADIUS * 4;
+  for (int y = 0; y < h; y++) {
+    for (int x = 0; x < w; x++) {
+      int gx = gx0 + (admit ? -x : x);
+      int gy = gy0 + y;
+      uint8_t cov = 0;
+      cov += smith_grid(2 * gx,     2 * gy,     r2, w2);
+      cov += smith_grid(2 * gx + 1, 2 * gy,     r2, w2);
+      cov += smith_grid(2 * gx,     2 * gy + 1, r2, w2);
+      cov += smith_grid(2 * gx + 1, 2 * gy + 1, r2, w2);
+      if (cov) {
+        uint8_t alpha = cov == 4 ? 255 : (uint8_t)(cov * 64);
+        cell_aa_pixel(x, y, color, alpha);
+      }
+    }
+  }
+}
 
 #ifdef _USE_SHADOW_TEXT_
 static void cell_blit_bitmap_shadow(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *bmp) {
@@ -1507,7 +1600,9 @@ static void draw_cell(int x0, int y0) {
   }
   // Smith greed
   if (trace_type & (1 << TRC_SMITH)) {
-    if (trace_type & (1<<31))
+    if (VNA_MODE(VNA_MODE_ANTIALIAS))
+      cell_smith_grid_aa(x0, y0, w, h, c, !(trace_type & (1<<31)));
+    else if (trace_type & (1<<31))
       cell_smith_grid(x0, y0, w, h, c);
     else
       cell_admit_grid(x0, y0, w, h, c);
@@ -1531,7 +1626,10 @@ static void draw_cell(int x0, int y0) {
       int y1 = index[i].y - y0;
       int x2 = index[i + 1].x - x0;
       int y2 = index[i + 1].y - y0;
-      cell_drawline(x1, y1, x2, y2, c);
+      if (VNA_MODE(VNA_MODE_ANTIALIAS))
+        cell_drawline_aa(x1, y1, x2, y2, c);
+      else
+        cell_drawline(x1, y1, x2, y2, c);
     }
   }
 
@@ -1668,9 +1766,29 @@ void redraw_marker(int8_t marker) {
 }
 
 #define HOLD_TEXT_X   (OFFSETX + 10)
-#define HOLD_TEXT_Y   (HEIGHT - sFONT_STR_HEIGHT - 5)
+#define HOLD_TEXT_Y   (HEIGHT - sFONT_STR_HEIGHT - 2)
 #define HOLD_TEXT_W   (sFONT_STR_WIDTH(4) + 2)
 #define HOLD_TEXT_H   (sFONT_STR_HEIGHT + 1)
+
+#ifdef __USE_RTC__
+#define TIME_TEXT_X   HOLD_TEXT_X
+#define TIME_TEXT_Y   (HOLD_TEXT_Y - 2*sFONT_STR_HEIGHT - 1)
+#define TIME_TEXT_W   sFONT_STR_WIDTH(8)
+#define TIME_TEXT_H   (2*sFONT_STR_HEIGHT)
+
+static void draw_time_status(void) {
+  uint32_t tr = rtc_get_tr_bin(); // TR read first
+  uint32_t dr = rtc_get_dr_bin(); // DR read second
+  lcd_set_background(LCD_BG_COLOR);
+  lcd_fill(TIME_TEXT_X, TIME_TEXT_Y, TIME_TEXT_W, TIME_TEXT_H);
+  lcd_set_foreground(LCD_FG_COLOR);
+  lcd_set_font(FONT_5X7);
+  lcd_printf(TIME_TEXT_X, TIME_TEXT_Y, "%02u-%02u-%02u\n%02u:%02u:%02u",
+             RTC_DR_YEAR(dr), RTC_DR_MONTH(dr), RTC_DR_DAY(dr),
+             RTC_TR_HOUR(tr), RTC_TR_MIN(tr), RTC_TR_SEC(tr));
+  lcd_set_font(FONT_NORMAL);
+}
+#endif
 
 static void draw_hold_status(void) {
   lcd_set_background(LCD_BG_COLOR);
@@ -1909,6 +2027,13 @@ void draw_all(void) {
     draw_cal_status();
   if (redraw_request & REDRAW_BATTERY)
     draw_battery_status();
+#ifdef __USE_RTC__
+  // The clock is a direct LCD overlay above HOLD; redraw it once per second
+  // and after a full plot repaint.
+  if (VNA_MODE(VNA_MODE_SHOW_TIME) &&
+      (redraw_request & (REDRAW_TIME | REDRAW_AREA)))
+    draw_time_status();
+#endif
   // Small lower-left status while sweep is paused. Redraw it only when the
   // plot cells were repainted, not on every main-loop pass (avoids ghosting).
   if (!(sweep_mode & SWEEP_ENABLE) && cells_drawn)
